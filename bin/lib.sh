@@ -61,7 +61,15 @@ report_brew_drift() {
         /^Would uninstall .*:$/ { section = $0; sub(/^Would uninstall /, "", section); sub(/:$/, "", section); next }
         section == "" { next }
         section == "formulae" && !($0 in leaf) { next }
-        { if (section != printed) { print "  " toupper(substr(section, 1, 1)) substr(section, 2) ":"; printed = section } print "    " $0 }
+        { if (section != printed) { print "  " toupper(substr(section, 1, 1)) substr(section, 2) ":"; printed = section } print "    " $0; items[section] = items[section] " " $0 }
+        END {
+            if (printed == "") exit
+            print ""
+            print "  To uninstall:"
+            if (items["casks"] != "") print "    brew uninstall --cask" items["casks"]
+            if (items["formulae"] != "") { print "    brew uninstall" items["formulae"]; print "    brew autoremove" }
+            if (items["Taps"] != "") print "    brew untap" items["Taps"]
+        }
     ' <(brew leaves) -)
 
     if [ -n "$untracked" ]; then
