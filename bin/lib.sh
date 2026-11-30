@@ -39,6 +39,45 @@ brew_bundle() {
     fi
 }
 
+# Report drift between what Homebrew has installed and the profile's
+# Brewfiles: installed but untracked (add to a Brewfile or uninstall), and
+# tracked but missing. Untracked formulae are limited to `brew leaves` so the
+# dependencies of an untracked tool do not bury the tool itself.
+report_brew_drift() {
+    local profile="$1" combined cleanup missing untracked
+    step "Comparing Homebrew with Brewfiles ($profile profile)"
+    combined=$(mktemp)
+    cat ~/.dotfiles/config/Brewfile > "$combined"
+    [ "$profile" = full ] && cat ~/.dotfiles/config/Brewfile.full >> "$combined"
+    # Both commands exit non-zero when they find drift, so ignore the status.
+    cleanup=$(brew bundle cleanup --file="$combined" 2>/dev/null || true)
+    missing=$(brew bundle check --verbose --no-upgrade --file="$combined" 2>/dev/null | sed -n 's/^→ /    /p' || true)
+    rm -f "$combined"
+
+    untracked=$(echo "$cleanup" | awk '
+        NR == FNR { leaf[$0] = 1; next }
+        /^Run `brew bundle cleanup/ { section = ""; next }
+        /^Would untap:/ { section = "Taps"; next }
+        /^Would uninstall .*:$/ { section = $0; sub(/^Would uninstall /, "", section); sub(/:$/, "", section); next }
+        section == "" { next }
+        section == "formulae" && !($0 in leaf) { next }
+        { if (section != printed) { print "  " toupper(substr(section, 1, 1)) substr(section, 2) ":"; printed = section } print "    " $0 }
+    ' <(brew leaves) -)
+
+    if [ -n "$untracked" ]; then
+        warn "Installed but not in any Brewfile:"
+        echo "$untracked"
+    else
+        success "Nothing installed outside the Brewfiles"
+    fi
+    if [ -n "$missing" ]; then
+        warn "In a Brewfile but not installed:"
+        echo "$missing"
+    else
+        success "Everything in the Brewfiles is installed"
+    fi
+}
+
 # brew bundle cannot drive installer-type casks, so LogiTune needs a hand.
 check_installer_casks() {
     step "Checking installer-type casks"

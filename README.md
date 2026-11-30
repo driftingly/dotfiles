@@ -67,6 +67,8 @@ Pull the latest dotfiles and refresh everything:
 
 This updates the dotfiles repo, Homebrew packages, Oh My Zsh, zsh plugins, global npm packages, and Rust (installing it via rustup if missing).
 
+When it finishes, it compares Homebrew with the Brewfiles for the machine's profile. It lists anything installed that no Brewfile tracks (add it to a Brewfile or uninstall it), and anything a Brewfile tracks that is not installed. Untracked formulae are limited to top level ones (`brew leaves`), so dependencies are not listed.
+
 ## Structure
 
 ```

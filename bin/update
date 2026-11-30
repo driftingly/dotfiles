@@ -57,6 +57,8 @@ if command -v npx &>/dev/null; then
 fi
 success "Skills updated"
 
+report_brew_drift "$PROFILE"
+
 # Done
 echo ""
 success "Update complete!"
