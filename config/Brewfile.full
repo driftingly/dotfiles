@@ -12,9 +12,9 @@ brew 'stripe/stripe-mock/stripe-mock'   # https://github.com/stripe/stripe-mock 
 brew 'upsun/tap/upsun-cli'              # https://github.com/upsun/cli - Upsun command-line interface
 
 # Apps
-cask 'arc'
 cask 'cleanshot'
 cask 'daisydisk'
+cask 'thebrowsercompany-dia'
 cask 'discord'
 cask 'docker-desktop'
 cask 'elgato-control-center'
