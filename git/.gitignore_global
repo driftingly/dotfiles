@@ -48,3 +48,5 @@ pr.md
 
 # Laravel
 storage/framework/lsp-*.php
+
+**/.claude/settings.local.json
