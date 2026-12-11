@@ -4,3 +4,4 @@
 config/claude/skills/agent-browser
 config/claude/skills/synced/
 /.profile
+config/claude/skills/.trash/
