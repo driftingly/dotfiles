@@ -28,7 +28,9 @@ step "Updating Homebrew packages ($PROFILE profile)"
 brew update || warn "brew update failed"
 brew upgrade || warn "brew upgrade failed"
 brew_bundle "$PROFILE"
-brew cleanup || warn "brew cleanup failed"
+# --prune=all drops every cached download, not just those over 120 days old.
+brew cleanup --prune=all || warn "brew cleanup failed"
+brew autoremove || warn "brew autoremove failed"
 success "Homebrew packages updated"
 
 check_installer_casks
@@ -50,6 +52,8 @@ success "Zsh plugins updated"
 install_npm_globals
 
 install_rust
+
+install_claude_duet
 
 step "Updating installed skills"
 if command -v npx &>/dev/null; then

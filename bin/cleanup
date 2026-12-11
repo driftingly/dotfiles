@@ -1,0 +1,100 @@
+#!/bin/bash
+#
+# Reclaim disk space. Run every month or so, not on every update: the caches
+# cleared here rebuild on demand, which makes the next install slower.
+#
+# Clears package manager caches and prunes Docker (it asks first). Node
+# versions and leftover app data are only listed, never removed.
+
+set -e
+
+source "$(dirname "$0")/lib.sh"
+
+echo ""
+step "Cleaning up"
+echo ""
+
+# npm and Yarn live under fnm, which a non-interactive shell has not activated.
+if command -v fnm &>/dev/null; then
+    eval "$(fnm env)" || warn "fnm activation failed"
+fi
+
+step "Clearing package manager caches"
+if command -v npm &>/dev/null; then
+    npm cache clean --force || warn "npm cache clean failed"
+fi
+if command -v yarn &>/dev/null; then
+    yarn cache clean || warn "yarn cache clean failed"
+fi
+# Composer is usually Herd's, which zsh reaches through an alias.
+if command -v composer &>/dev/null; then
+    composer clear-cache || warn "composer clear-cache failed"
+elif command -v herd &>/dev/null; then
+    herd composer clear-cache || warn "composer clear-cache failed"
+fi
+if command -v brew &>/dev/null; then
+    brew cleanup --prune=all || warn "brew cleanup failed"
+fi
+success "Caches cleared"
+
+step "Pruning Docker"
+if command -v docker &>/dev/null && docker info &>/dev/null; then
+    docker system prune || warn "docker system prune failed"
+else
+    warn "Docker is not running, skipping"
+fi
+
+# Projects may pin an older version in .nvmrc, so these are suggestions only.
+step "Checking Node versions"
+if command -v fnm &>/dev/null; then
+    extra=$(fnm list | grep -v -e default -e system | sed -n 's/^\* *\(v[0-9.]*\).*/\1/p')
+    if [ -n "$extra" ]; then
+        warn "Installed besides the default (uninstall any no project needs):"
+        echo "$extra" | sed 's/^/    fnm uninstall /'
+    else
+        success "Only the default Node version is installed"
+    fi
+fi
+
+# Name matching is a heuristic, so this lists and never deletes. A folder
+# counts as claimed when an installed app's name or bundle ID starts it, or
+# when it equals one component of a bundle ID (Google for com.google.Chrome).
+step "Looking for data left behind by removed apps (100 MB or more)"
+known=$(
+    for app in /Applications/*.app /Applications/*/*.app ~/Applications/*.app /System/Applications/*.app; do
+        [ -d "$app" ] || continue
+        basename "$app" .app | tr -d ' ' | tr '[:upper:]' '[:lower:]'
+        id=$(defaults read "$app/Contents/Info" CFBundleIdentifier 2>/dev/null || true)
+        if [ -n "$id" ]; then
+            echo "$id" | tr '[:upper:]' '[:lower:]'
+            echo "$id" | tr '[:upper:]' '[:lower:]' | tr '.' '\n' | awk 'length >= 4'
+        fi
+    done | sort -u
+)
+# Folders no app name or bundle ID can claim: command line tool caches, and
+# Code (VS Code, bundle ID com.microsoft.VSCode).
+tools="homebrew composer yarn ms-playwright node-gyp pip pypoetry electron code"
+
+orphans=""
+for dir in ~/Library/Application\ Support/* ~/Library/Caches/*; do
+    [ -d "$dir" ] || continue
+    name=$(basename "$dir" | tr -d ' ' | tr '[:upper:]' '[:lower:]')
+    case "$name" in com.apple.*|apple*) continue ;; esac
+    case " $tools " in *" $name "*) continue ;; esac
+    if echo "$known" | awk -v n="$name" 'index(n, $0) == 1 { found = 1 } END { exit !found }'; then
+        continue
+    fi
+    kb=$(du -sk "$dir" 2>/dev/null | cut -f1)
+    [ "${kb:-0}" -ge 102400 ] || continue
+    orphans="$orphans$(du -sh "$dir" 2>/dev/null)"$'\n'
+done
+if [ -n "$orphans" ]; then
+    warn "Possibly left behind (check before deleting):"
+    printf '%s' "$orphans" | sort -rh | sed 's/^/    /'
+else
+    success "Nothing large left behind"
+fi
+
+echo ""
+success "Cleanup complete!"
+echo ""

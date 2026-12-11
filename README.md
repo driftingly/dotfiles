@@ -69,10 +69,27 @@ This updates the dotfiles repo, Homebrew packages, Oh My Zsh, zsh plugins, globa
 
 When it finishes, it compares Homebrew with the Brewfiles for the machine's profile. It lists anything installed that no Brewfile tracks (add it to a Brewfile or uninstall it), and anything a Brewfile tracks that is not installed. Untracked formulae are limited to top level ones (`brew leaves`), so dependencies are not listed.
 
+It also clears Homebrew's download cache (`brew cleanup --prune=all`) and removes dependencies nothing uses any more (`brew autoremove`).
+
+## Cleaning up
+
+Reclaim disk space every month or so:
+
+```zsh
+~/.dotfiles/bin/cleanup
+```
+
+This clears the npm, Yarn, Composer, and Homebrew caches and runs `docker system prune` (which asks first). The caches rebuild on demand, so the next install of each tool is slower. That is why this is separate from `bin/update`.
+
+It also lists two things without removing them:
+
+- Node versions installed besides the fnm default, with the `fnm uninstall` command for each. A project may pin one in its `.nvmrc`, so check before removing.
+- Folders of 100 MB or more in `~/Library/Application Support` and `~/Library/Caches` that no installed app seems to own. The match is by name, so check each one before deleting it.
+
 ## Structure
 
 ```
-bin/              Install and update scripts
+bin/              Install, update, and cleanup scripts
 config/
   Brewfile        Core Homebrew packages and casks (every machine)
   Brewfile.full   Extra packages and apps (full profile only)
