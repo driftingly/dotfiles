@@ -100,6 +100,29 @@ check_installer_casks() {
     success "Installer-type casks checked"
 }
 
+# Claude Duet has no Homebrew cask, so it comes straight from Anthropic's DMG.
+# Only installed when missing: the app updates itself through Sparkle.
+install_claude_duet() {
+    step "Installing Claude Duet"
+    if [ -d "/Applications/Claude Duet.app" ]; then
+        success "Claude Duet already installed"
+        return 0
+    fi
+    local tmp
+    tmp=$(mktemp -d)
+    if curl --proto '=https' --tlsv1.2 -fsSL -o "$tmp/Claude-Duet.dmg" \
+            https://downloads.claude.ai/claude-duet/mac/latest/Claude-Duet.dmg \
+        && hdiutil attach -quiet -nobrowse -readonly -mountpoint "$tmp/mnt" "$tmp/Claude-Duet.dmg"; then
+        ditto "$tmp/mnt/Claude Duet.app" "/Applications/Claude Duet.app" \
+            && success "Claude Duet installed" \
+            || warn "Claude Duet copy failed"
+        hdiutil detach -quiet "$tmp/mnt" || warn "Could not unmount Claude Duet DMG"
+    else
+        warn "Claude Duet download failed"
+    fi
+    rm -rf "$tmp"
+}
+
 # Rust via rustup, the officially recommended installer. Installs when
 # missing, otherwise updates rustup itself and the installed toolchains.
 # --no-modify-path because zsh/exports already puts ~/.cargo/bin on PATH.

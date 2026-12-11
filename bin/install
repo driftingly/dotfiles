@@ -98,6 +98,8 @@ success "Brewfile processed"
 
 check_installer_casks
 
+install_claude_duet
+
 # fzf shell integration (creates ~/.fzf.zsh with keybindings + completion)
 step "Setting up fzf shell integration"
 if [ -x "$(brew --prefix)/opt/fzf/install" ]; then
